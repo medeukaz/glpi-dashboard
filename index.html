@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Заявки SAP-отдела</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --bg2: var(--tg-theme-secondary-bg-color, #f2f2f5);
+    --text: var(--tg-theme-text-color, #1c1c1e);
+    --hint: var(--tg-theme-hint-color, #8e8e93);
+    --link: var(--tg-theme-link-color, #2481cc);
+    --accent: var(--tg-theme-button-color, #2481cc);
+    --accent-text: var(--tg-theme-button-text-color, #ffffff);
+    --sep: color-mix(in srgb, var(--hint) 25%, transparent);
+    --green: #1d9e75; --yellow: #ef9f27; --red: #e24b4a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { padding: 14px 14px 32px; max-width: 560px; margin: 0 auto; }
+  header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+  h1 { font-size: 18px; font-weight: 600; margin: 0; }
+  .upd { font-size: 12px; color: var(--hint); text-align: right; }
+  .upd.stale { color: var(--red); }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--bg2); border-radius: 10px; padding: 3px; margin-bottom: 8px; }
+  .seg button { border: 0; background: transparent; color: var(--hint); font: inherit; font-size: 14px; padding: 7px 0; border-radius: 8px; }
+  .seg button.on { background: var(--bg); color: var(--text); font-weight: 600; box-shadow: 0 0 0 .5px var(--sep); }
+  .date { display: flex; align-items: center; gap: 6px; margin-bottom: 14px; }
+  .date button { border: .5px solid var(--sep); background: var(--bg); color: var(--text); width: 36px; height: 36px; border-radius: 10px; font-size: 18px; }
+  .date button:disabled { opacity: .35; }
+  .date label { flex: 1; position: relative; height: 36px; border: .5px solid var(--sep); border-radius: 10px;
+                display: flex; align-items: center; justify-content: center; font-size: 14px; }
+  .date input { position: absolute; inset: 0; opacity: 0; width: 100%; }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px; }
+  .kpi { background: var(--bg2); border-radius: 12px; padding: 10px; }
+  .kpi .l { font-size: 12px; color: var(--hint); }
+  .kpi .v { font-size: 24px; font-weight: 600; line-height: 1.2; }
+  .kpi .d { font-size: 11px; color: var(--hint); }
+  .up { color: var(--green) !important; } .down { color: var(--red) !important; }
+  h2 { font-size: 13px; font-weight: 500; color: var(--hint); margin: 0 0 8px; text-transform: none; }
+  section { margin-bottom: 20px; }
+  .chart { display: flex; align-items: flex-end; gap: 3px; height: 110px; }
+  .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
+  .col .n { font-size: 10px; color: var(--hint); margin-bottom: 2px; }
+  .col .bar { width: 100%; background: color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 4px 4px 0 0; min-height: 2px; }
+  .col.sel .bar { background: var(--accent); }
+  .col.sel .n { color: var(--text); font-weight: 600; }
+  .axis { display: flex; gap: 3px; margin-top: 3px; }
+  .axis span { flex: 1; text-align: center; font-size: 10px; color: var(--hint); min-width: 0; }
+  .people .row { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 10px; padding: 6px 8px; margin: 0 -8px; border-radius: 8px; }
+  .people .row.me { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .people .nm { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .people .me .nm { color: var(--link); font-weight: 600; }
+  .people .track { height: 5px; background: var(--bg2); border-radius: 3px; margin-top: 4px; overflow: hidden; }
+  .people .fill { height: 100%; border-radius: 3px; }
+  .people .cnt { font-weight: 600; font-size: 15px; min-width: 24px; text-align: right; }
+  .more { width: 100%; border: 0; background: transparent; color: var(--link); font: inherit; font-size: 14px; padding: 8px 0 0; }
+  .open .item { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; padding: 8px 0; border-bottom: .5px solid var(--sep); font-size: 13px; }
+  .open .item:last-child { border-bottom: 0; }
+  .open .id { font-weight: 600; }
+  .open .who { color: var(--hint); grid-column: 1 / -1; }
+  .open .age { color: var(--hint); }
+  .open .age.old { color: var(--red); }
+  .empty { color: var(--hint); font-size: 14px; padding: 6px 0; }
+  .msg { text-align: center; color: var(--hint); padding: 60px 20px; font-size: 15px; }
+  .msg b { display: block; color: var(--text); font-size: 17px; margin-bottom: 6px; }
+  .loading { opacity: .5; pointer-events: none; transition: opacity .15s; }
+</style>
+</head>
+<body>
+<main id="app"><div class="msg">Загрузка…</div></main>
+<script>
+const API = "https://mhatpsbgudopyawutvfz.supabase.co/functions/v1/bot/api";
+const tg = window.Telegram && window.Telegram.WebApp;
+const app = document.getElementById("app");
+const state = { mode: "day", day: null, data: null, showAll: false };
+
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const ru = (iso) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
+const WD = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+const wd = (iso) => WD[new Date(iso + "T00:00:00Z").getUTCDay()];
+const addDays = (iso, n) => { const d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const plural = (n, a, b, c) => { const m10 = n % 10, m100 = n % 100; return m10 === 1 && m100 !== 11 ? a : m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20) ? b : c; };
+
+function message(title, text) { app.innerHTML = `<div class="msg"><b>${esc(title)}</b>${esc(text)}</div>`; }
+
+async function load() {
+  if (!tg || !tg.initData) { message("Откройте дашборд через бота", "Кнопка «📊 Дашборд» в чате с ботом."); return; }
+  app.classList.add("loading");
+  try {
+    const q = new URLSearchParams({ mode: state.mode });
+    if (state.day) q.set("day", state.day);
+    const r = await fetch(`${API}?${q}`, { headers: { "X-Init-Data": tg.initData } });
+    const j = await r.json();
+    if (r.status === 403) { message("Нет доступа", `Ваш Telegram ID: ${j.tg_id}. Перешлите его администратору.`); return; }
+    if (!r.ok) throw new Error(j.error || r.status);
+    state.data = j; state.day = j.to;
+    render();
+  } catch (e) {
+    message("Не удалось загрузить данные", "Проверьте интернет и попробуйте ещё раз.");
+  } finally { app.classList.remove("loading"); }
+}
+
+function delta(cur, prev) {
+  if (prev == null) return "";
+  const d = cur - prev;
+  if (d === 0) return `<div class="d">как в прошлый период</div>`;
+  return `<div class="d ${d > 0 ? "up" : "down"}">${d > 0 ? "+" : "−"}${Math.abs(d)} к прошлому</div>`;
+}
+
+function periodLabel(d) {
+  if (d.mode === "day") return `${wd(d.to)}, ${ru(d.to)}`;
+  return `${ru(d.from)} — ${ru(d.to)}`;
+}
+
+function render() {
+  const d = state.data;
+  const upd = d.updated;
+  const stale = !upd || upd.minutes_ago > 30;
+  const updText = upd ? `обновлено ${new Date(upd.last_ok_at).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Almaty" })}` : "нет данных";
+  const k = d.kpi;
+
+  // светофор: порог на один рабочий день × число рабочих дней периода
+  const wdN = d.workdays;
+  const color = (n) => (n >= 3 * wdN ? "var(--green)" : n >= 2 * wdN ? "var(--yellow)" : "var(--red)");
+  const max = Math.max(1, ...d.people.map((p) => p.n));
+  const people = state.showAll ? d.people : d.people.slice(0, 7);
+  const meIdx = d.people.findIndex((p) => p.me);
+  if (!state.showAll && meIdx >= 7) people.push(d.people[meIdx]);
+
+  const sMax = Math.max(1, ...d.series.map((s) => s.n));
+  const inSel = (iso) => iso >= d.from && iso <= d.to;
+
+  app.innerHTML = `
+    <header>
+      <h1>Заявки SAP-отдела</h1>
+      <div class="upd ${stale ? "stale" : ""}">${stale ? "⚠️ " : ""}${updText}</div>
+    </header>
+    <div class="seg">
+      ${[["day", "День"], ["week", "Неделя"], ["month", "Месяц"]].map(([m, t]) =>
+        `<button data-mode="${m}" class="${d.mode === m ? "on" : ""}">${t}</button>`).join("")}
+    </div>
+    <div class="date">
+      <button id="prev" aria-label="Назад">‹</button>
+      <label>📅 ${esc(periodLabel(d))}<input type="date" id="pick" value="${d.to}" max="${d.today}"></label>
+      <button id="next" aria-label="Вперёд" ${d.to >= d.today ? "disabled" : ""}>›</button>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><div class="l">Закрыто</div><div class="v">${k.solved}</div>${delta(k.solved, k.prev_solved)}</div>
+      <div class="kpi"><div class="l">Создано</div><div class="v">${k.created}</div>${delta(k.created, k.prev_created)}</div>
+      <div class="kpi"><div class="l">Не закрыто</div><div class="v">${k.open}</div><div class="d">из созданных</div></div>
+    </div>
+    <section>
+      <h2>Закрыто по дням, ${new Date(d.to + "T00:00:00Z").toLocaleDateString("ru-RU", { month: "long", timeZone: "UTC" })}</h2>
+      <div class="chart">${d.series.map((s) => `
+        <div class="col ${inSel(s.day) ? "sel" : ""}" data-day="${s.day}">
+          <div class="n">${s.n || ""}</div><div class="bar" style="height:${Math.round((s.n / sMax) * 88)}%"></div>
+        </div>`).join("")}</div>
+      <div class="axis">${d.series.map((s) => `<span>${s.day.slice(8, 10)}</span>`).join("")}</div>
+    </section>
+    <section class="people">
+      <h2>Консультанты — закрыто ${d.mode === "day" ? "за день" : d.mode === "week" ? "за неделю" : "за месяц"}</h2>
+      ${people.map((p) => `
+        <div class="row ${p.me ? "me" : ""}">
+          <div><div class="nm">${esc(p.name)}${p.me ? " · вы" : ""}</div>
+            <div class="track"><div class="fill" style="width:${Math.round((p.n / max) * 100)}%;background:${color(p.n)}"></div></div></div>
+          <div class="cnt">${p.n}</div>
+        </div>`).join("")}
+      ${d.people.length > 7 ? `<button class="more" id="more">${state.showAll ? "Свернуть" : `Показать всех (${d.people.length})`}</button>` : ""}
+    </section>
+    <section class="open">
+      <h2>Сейчас не закрыто — ${d.open_list.length} ${plural(d.open_list.length, "заявка", "заявки", "заявок")}</h2>
+      ${d.open_list.length ? d.open_list.map((o) => `
+        <div class="item">
+          <span class="id">#${o.id}</span>
+          <span>${esc(ru(o.created.slice(0, 10)))} ${esc(o.created.slice(11))}</span>
+          <span class="age ${o.age_days >= 3 ? "old" : ""}">${o.age_days === 0 ? "сегодня" : o.age_days + " дн."}</span>
+          <span class="who">${esc(o.assignees || "без исполнителя")}</span>
+        </div>`).join("") : `<div class="empty">Все заявки закрыты 🎉</div>`}
+    </section>`;
+
+  app.querySelectorAll(".seg button").forEach((b) => b.onclick = () => { state.mode = b.dataset.mode; state.showAll = false; haptic(); load(); });
+  app.querySelectorAll(".col").forEach((c) => c.onclick = () => { state.day = c.dataset.day; state.mode = "day"; haptic(); load(); });
+  const step = d.mode === "day" ? 1 : d.mode === "week" ? 7 : 0;
+  const shift = (dir) => {
+    if (d.mode === "month") { const x = new Date(d.from + "T00:00:00Z"); x.setUTCMonth(x.getUTCMonth() + dir);
+      state.day = dir > 0 ? addDays(new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 1)).toISOString().slice(0, 10), -1) : addDays(d.from, -1); }
+    else state.day = addDays(d.to, dir * step);
+    if (state.day > d.today) state.day = d.today;
+    haptic(); load();
+  };
+  document.getElementById("prev").onclick = () => shift(-1);
+  document.getElementById("next").onclick = () => shift(1);
+  document.getElementById("pick").onchange = (e) => { if (e.target.value) { state.day = e.target.value; load(); } };
+  const more = document.getElementById("more");
+  if (more) more.onclick = () => { state.showAll = !state.showAll; render(); };
+}
+
+function haptic() { try { tg.HapticFeedback.selectionChanged(); } catch (_) {} }
+
+if (tg) { tg.ready(); tg.expand(); }
+load();
+</script>
+</body>
+</html>
